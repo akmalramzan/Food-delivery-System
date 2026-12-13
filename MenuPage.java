@@ -24,27 +24,27 @@ class MenuPage extends JFrame
 	// starts at 0 so the customer must choose a quantity
 	private JSpinner quantitySpinner = new JSpinner(new SpinnerNumberModel(0, 0, 50, 1));
 	private JLabel detailsLabel = new JLabel("Select a food to see details");
-	private JTextArea cartArea = new JTextArea();
+	private DefaultListModel<String> cartModel = new DefaultListModel<String>();
+	private JList<String> cartList = new JList<String>(cartModel);
 	private JLabel totalLabel = new JLabel("Total: 0.0");
 
 	public MenuPage()
 	{
 		setTitle("Food Menu");
-		setSize(850, 500);
+		setSize(1000, 520);
 		setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 		setLocationRelativeTo(null);
 		setLayout(new BorderLayout(10, 10));
 		getContentPane().setBackground(BACKGROUND_COLOR);
 
-		// load the foods from the MySQL database
-		try
-		{
-			foods = new FoodDAO().getAllFoods();
-		}
-		catch(java.sql.SQLException ex)
-		{
-			JOptionPane.showMessageDialog(this, "Could not load menu: " + ex.getMessage());
-		}
+		// sample foods (the database will replace these later)
+		foods.add(new Burger(1, "Chicken Burger", 650, "large"));
+		foods.add(new Burger(2, "Cheese Burger", 750, "medium"));
+		foods.add(new Burger(3, "Beef Burger", 850, "large"));
+		foods.add(new Pizza(4, "Chicken Pizza", 1800, "thin"));
+		foods.add(new Pizza(5, "Veggie Pizza", 1500, "thick"));
+		foods.add(new Drink(6, "Cola", 200, "500ml"));
+		foods.add(new Drink(7, "Fresh Lime Juice", 300, "350ml"));
 
 		for(Food f : foods)
 		{
@@ -86,32 +86,38 @@ class MenuPage extends JFrame
 				BorderFactory.createEmptyBorder(10, 10, 10, 10)));
 		detailsLabel.setPreferredSize(new Dimension(100, 100));
 
-		cartArea.setEditable(false);
-		cartArea.setFont(new Font("Arial", Font.PLAIN, 16));
+		cartList.setFont(new Font("Arial", Font.PLAIN, 16));
+		cartList.setSelectionBackground(HEADER_COLOR);
+		cartList.setSelectionForeground(Color.WHITE);
 
 		JPanel centre = new JPanel(new BorderLayout(0, 10));
 		centre.setBackground(BACKGROUND_COLOR);
 		centre.add(detailsLabel, BorderLayout.NORTH);
-		centre.add(new JScrollPane(cartArea), BorderLayout.CENTER);
+		centre.add(new JScrollPane(cartList), BorderLayout.CENTER);
 		add(centre, BorderLayout.CENTER);
 		
+		// bottom: quantity, buttons, total
 		JPanel bottom = new JPanel();
 		bottom.setBackground(BACKGROUND_COLOR);
 		JButton addButton = new JButton("Add to Order");
+		JButton removeButton = new JButton("Remove One");
 		JButton clearButton = new JButton("Clear Cart");
 		JButton placeButton = new JButton("Place Order");
 		styleButton(addButton, BUTTON_COLOR, BUTTON_HOVER);
+		styleButton(removeButton, BUTTON_COLOR, BUTTON_HOVER);
 		styleButton(clearButton, BUTTON_COLOR, BUTTON_HOVER);
 		styleButton(placeButton, MAIN_COLOR, MAIN_HOVER);
 		bottom.add(new JLabel("Quantity:"));
 		bottom.add(quantitySpinner);
 		bottom.add(addButton);
+		bottom.add(removeButton);
 		bottom.add(clearButton);
 		bottom.add(placeButton);
 		bottom.add(totalLabel);
 		add(bottom, BorderLayout.SOUTH);
 
 		addButton.addActionListener(e -> addToOrder());
+		removeButton.addActionListener(e -> removeOne());
 		clearButton.addActionListener(e -> clearCart());
 		placeButton.addActionListener(e -> placeOrder());
 	}
@@ -180,6 +186,19 @@ class MenuPage extends JFrame
 		}
 	}
 
+	// runs when Remove One is clicked
+	private void removeOne()
+	{
+		int index = cartList.getSelectedIndex();
+		if(index == -1)
+		{
+			JOptionPane.showMessageDialog(this, "Select an item in the cart first");
+			return;
+		}
+		order.removeOne(order.getItems().get(index).getFood());
+		refreshCart();
+	}
+
 	// runs when Clear Cart is clicked
 	private void clearCart()
 	{
@@ -203,15 +222,13 @@ class MenuPage extends JFrame
 	// redraws the cart text and the total
 	private void refreshCart()
 	{
-		StringBuilder text = new StringBuilder();
+		cartModel.clear();
 		for(OrderItem item : order.getItems())
 		{
-			text.append(item.getFood().getName())
-				.append("  x ").append(item.getQuantity())
-				.append("  =  ").append(item.getSubtotal())
-				.append("\n");
+			cartModel.addElement(item.getFood().getName()
+				+ "  x " + item.getQuantity()
+				+ "  =  " + item.getSubtotal());
 		}
-		cartArea.setText(text.toString());
 
 		if(order.getItems().isEmpty())
 		{
